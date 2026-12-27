@@ -87,7 +87,7 @@ export const DonationCard: React.FC<DonationCardProps> = ({ donation }) => {
           <div className="grid grid-cols-1 gap-2 rounded-2xl bg-[#FBF8F3] dark:bg-[#181C19] border border-[#2F3732]/80 dark:border-[#2F3732] p-3 text-xs text-[#20251F] dark:text-[#FBF8F3] dark:text-neutral-300">
             <div className="flex items-start gap-2">
               <MapPin className="w-3.5 h-3.5 text-[#C65D32] shrink-0 mt-0.5" />
-              <span className="line-clamp-1 font-medium">{donation.pickup_address}</span>
+              <span className="line-clamp-1 font-medium">{donation.pickup_address || donation.city}</span>
             </div>
             <div className="flex items-center justify-between gap-2 text-[11px] text-neutral-600 dark:text-neutral-400 pt-1 border-t border-[#2F3732]/70 dark:border-[#2F3732]">
               <span className="inline-flex items-center gap-1.5 truncate">
