@@ -321,20 +321,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const [donRes, revRes, badgeRes, orgRes, profRes, postRes, cmtRes, settingsRes] = await Promise.all([
       supabase
         .from('donations')
-        .select('*, donor:profiles!donor_id(full_name, role)')
+        .select('*, donor:public_profiles!donor_id(full_name, role)')
         .order('created_at', { ascending: false }),
       supabase.from('reviews').select('*').eq('is_published', true).order('created_at', { ascending: false }),
       supabase.from('badges').select('*').order('points_required', { ascending: true }),
       supabase.from('organisations').select('*').order('created_at', { ascending: false }),
-      supabase.from('profiles').select('*').order('reward_points', { ascending: false }),
+      userRole === 'admin'
+        ? supabase.from('profiles').select('*').order('reward_points', { ascending: false })
+        : supabase.from('public_profiles').select('*').order('created_at', { ascending: false }),
       supabase
         .from('community_posts')
-        .select('*, author:profiles!author_id(full_name, role)')
+        .select('*, author:public_profiles!author_id(full_name, role)')
         .order('is_pinned', { ascending: false })
         .order('created_at', { ascending: false }),
       supabase
         .from('community_comments')
-        .select('*, author:profiles!author_id(full_name)')
+        .select('*, author:public_profiles!author_id(full_name)')
         .order('created_at', { ascending: true }),
       supabase.from('platform_settings').select('*').eq('id', 'general').maybeSingle(),
     ]);
@@ -394,7 +396,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (userId) {
       let certQuery = supabase
         .from('certificates')
-        .select('*, owner:profiles!user_id(full_name), donation:donations!donation_id(food_name)')
+        .select('*, owner:public_profiles!user_id(full_name), donation:donations!donation_id(food_name)')
         .order('issued_at', { ascending: false });
       if (userRole !== 'admin') {
         certQuery = certQuery.eq('user_id', userId);
@@ -403,21 +405,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const [reqRes, taskRes, notifRes, certRes, compRes, audRes] = await Promise.all([
         supabase
           .from('food_requests')
-          .select('*, donation:donations!donation_id(food_name), requester:profiles!requester_id(full_name, role)')
+          .select('*, donation:donations!donation_id(food_name), requester:public_profiles!requester_id(full_name, role)')
           .order('created_at', { ascending: false }),
         supabase
           .from('volunteer_tasks')
-          .select('*, donation:donations!donation_id(food_name, servings), volunteer:profiles!volunteer_id(full_name)')
+          .select('*, donation:donations!donation_id(food_name, servings), volunteer:public_profiles!volunteer_id(full_name)')
           .order('created_at', { ascending: false }),
         supabase.from('notifications').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
         certQuery,
         supabase
           .from('complaints')
-          .select('*, reporter:profiles!reporter_id(full_name)')
+          .select('*, reporter:public_profiles!reporter_id(full_name)')
           .order('created_at', { ascending: false }),
         supabase
           .from('audit_logs')
-          .select('*, actor:profiles!actor_id(full_name)')
+          .select('*, actor:public_profiles!actor_id(full_name)')
           .order('created_at', { ascending: false })
           .limit(50),
       ]);
