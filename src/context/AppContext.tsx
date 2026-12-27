@@ -318,11 +318,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const fetchLivePlatformData = useCallback(async (userId?: string, userRole?: UserRole) => {
     if (!supabase) return;
 
-    const [donRes, revRes, badgeRes, orgRes, profRes, postRes, cmtRes, settingsRes] = await Promise.all([
+    let authorizedDonationFilter: string | null = null;
+    if (userId && userRole !== 'admin') {
+      const [taskIdsRes, reqIdsRes] = await Promise.all([
+        supabase
+          .from('volunteer_tasks')
+          .select('donation_id')
+          .eq('volunteer_id', userId)
+          .in('status', ['assigned', 'en_route_pickup', 'picked_up', 'delivered']),
+        supabase
+          .from('food_requests')
+          .select('donation_id')
+          .eq('requester_id', userId)
+          .in('status', ['accepted', 'completed']),
+      ]);
+      const authorizedIds = Array.from(
+        new Set([
+          ...((taskIdsRes.data || []) as { donation_id: string }[]).map((r) => r.donation_id),
+          ...((reqIdsRes.data || []) as { donation_id: string }[]).map((r) => r.donation_id),
+        ])
+      ).filter(Boolean);
+      authorizedDonationFilter =
+        authorizedIds.length > 0
+          ? `donor_id.eq.${userId},id.in.(${authorizedIds.join(',')})`
+          : `donor_id.eq.${userId}`;
+    }
+
+    const [pubDonRes, donRes, revRes, badgeRes, orgRes, profRes, postRes, cmtRes, settingsRes] = await Promise.all([
       supabase
-        .from('donations')
-        .select('*, donor:public_profiles!donor_id(full_name, role)')
+        .from('public_donations')
+        .select('*')
         .order('created_at', { ascending: false }),
+      userId
+        ? (() => {
+            let q = supabase
+              .from('donations')
+              .select('*, donor:public_profiles!donor_id(full_name, role)')
+              .order('created_at', { ascending: false });
+            if (authorizedDonationFilter) q = q.or(authorizedDonationFilter);
+            return q;
+          })()
+        : Promise.resolve({ data: null, error: null }),
       supabase.from('reviews').select('*').eq('is_published', true).order('created_at', { ascending: false }),
       supabase.from('badges').select('*').order('points_required', { ascending: true }),
       supabase.from('organisations').select('*').order('created_at', { ascending: false }),
@@ -341,16 +377,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       supabase.from('platform_settings').select('*').eq('id', 'general').maybeSingle(),
     ]);
 
-    if (donRes.data) {
+    if (pubDonRes.data || donRes.data) {
+      const merged = new Map<string, Donation>();
+      for (const row of (pubDonRes.data || []) as Record<string, unknown>[]) {
+        const id = String(row.id);
+        merged.set(id, {
+          ...(row as unknown as Donation),
+          pickup_address: '',
+        });
+      }
+      for (const row of (donRes.data || []) as Record<string, unknown>[]) {
+        const donor = row.donor as { full_name?: string; role?: UserRole } | null;
+        const id = String(row.id);
+        merged.set(id, {
+          ...(row as unknown as Donation),
+          donor_name: donor?.full_name,
+          donor_role: donor?.role,
+        });
+      }
       setDonations(
-        donRes.data.map((row: Record<string, unknown>) => {
-          const donor = row.donor as { full_name?: string; role?: UserRole } | null;
-          return {
-            ...(row as unknown as Donation),
-            donor_name: donor?.full_name,
-            donor_role: donor?.role,
-          };
-        })
+        Array.from(merged.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        )
       );
     }
     if (revRes.data) setReviews(revRes.data as Review[]);
