@@ -30,7 +30,7 @@ export const FoodLoopWordmark: React.FC<{ onDark?: boolean; className?: string }
 }) => (
   <span
     className={`inline-flex items-center font-extrabold tracking-tight leading-none whitespace-nowrap select-none ${
-      onDark ? 'text-white' : 'text-[#FBF8F3] dark:text-white'
+      onDark ? 'text-white' : 'text-[#20251F] dark:text-white'
     } ${className}`}
   >
     <span>Food</span>
